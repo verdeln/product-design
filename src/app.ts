@@ -7,6 +7,7 @@ import { nav, pagePath, pageHeader, workspaceMain, workspaceModal, sourceHomeLin
 import { upgrade } from './ai-model.js';
 import { createWorkbench } from './ai-workbench.js';
 import { load, save } from './storage.js';
+import { artifactPrototypeActive, handleArtifactClick, handleArtifactKeydown } from './artifact-prototype.js';
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing application mount');
 const app = root;
@@ -35,10 +36,11 @@ function render(): void {
   document.documentElement.dataset.theme = state.dark ? 'dark' : 'light';
   document.documentElement.dataset.direction = state.direction;
   document.documentElement.style.colorScheme = state.dark ? 'dark' : 'light';
-  const workspaceTitle = route.area==='pages' ? readDocument(state,route.resource??'')?.title ?? (route.resource==='trash'?'Trash':'Page unavailable') : route.area==='teamspaces' ? state.navigation.spaces.find(t=>t.id===route.resource&&(t.access!=='private'||t.member))?.title ?? 'Teamspace unavailable' : null;
+  const artifactActive = artifactPrototypeActive(route);
+  const workspaceTitle = artifactActive ? 'Artifact interaction study' : route.area==='pages' ? readDocument(state,route.resource??'')?.title ?? (route.resource==='trash'?'Trash':'Page unavailable') : route.area==='teamspaces' ? state.navigation.spaces.find(t=>t.id===route.resource&&(t.access!=='private'||t.member))?.title ?? 'Teamspace unavailable' : null;
   const title = state.mode === 'signed-out' ? 'Your workspace stays private.' : route.invalid ? 'View unavailable' : ai.title(route) ?? workspaceTitle ?? (p ? route.section === 'overview' ? p.title : label(route.section) : ({ home: 'Your work, in one place.', projects: 'Projects', resources: 'Your Library', chat: 'A little context goes a long way.' })[route.area as 'home'|'projects'|'resources'|'chat']);
   document.title = `${title} · Verdeln prototype`;
-  const subtitle = ai.subtitle(route) ?? (workspaceTitle ? (route.area==='pages'?'A page belongs here. Projects and Favorites reference it.':'Team-owned content and goal-based projects, together.') : p ? ({ overview: 'Shared context. Clear decisions. Useful outcomes.', chat: 'Explore ideas. Accept work deliberately.', sources: 'The material behind your decisions.', highlights: 'The passages worth keeping close.', work: 'Know what is moving, and what needs you.', outputs: 'Useful work, ready to inspect and build on.', activity: 'A traceable account of what changed.' })[route.section] : ({ home: 'A quieter way to keep meaningful work moving.', projects: 'From a first question to something worth sharing.', resources: 'Reusable material, without making extra copies.', chat: 'A scripted conversation preview. No model is connected.' })[route.area as 'home'|'projects'|'resources'|'chat']);
+  const subtitle = ai.subtitle(route) ?? (workspaceTitle ? (artifactActive ? 'Compare page conversion, spatial ownership, and multi-actor review structures.' : route.area==='pages'?'A page belongs here. Projects and Favorites reference it.':'Team-owned content and goal-based projects, together.') : p ? ({ overview: 'Shared context. Clear decisions. Useful outcomes.', chat: 'Explore ideas. Accept work deliberately.', sources: 'The material behind your decisions.', highlights: 'The passages worth keeping close.', work: 'Know what is moving, and what needs you.', outputs: 'Useful work, ready to inspect and build on.', activity: 'A traceable account of what changed.' })[route.section] : ({ home: 'A quieter way to keep meaningful work moving.', projects: 'From a first question to something worth sharing.', resources: 'Reusable material, without making extra copies.', chat: 'A scripted conversation preview. No model is connected.' })[route.area as 'home'|'projects'|'resources'|'chat']);
   const topAction = p ? route.section === 'sources' ? button('Add source', 'add-source', { icon: 'plus', primary: true }) : route.section === 'work' ? button('Add work', 'new-task', { icon: 'plus', primary: true }) : route.section === 'outputs' ? button('Export project', 'export-project', { icon: 'download' }) : `<a class="btn primary" href="#${projectPath(p.id, 'chat')}">${icon('spark', 16)}Ask coordinator</a>` : route.area === 'projects' || route.area === 'home' ? button('New project', 'new-project', { icon: 'plus', primary: true }) : '';
   const showDetail = (!route.project || canReadProject(state,route.project)) && route.kind && route.item && !route.full && !ui.modal && state.mode !== 'signed-out';
   let overlay = '';
@@ -87,6 +89,7 @@ function setReview(id: string): void {
 }
 app.addEventListener('click', event => {
   if (!(event.target instanceof Element)) return;
+  if (handleArtifactClick(event.target)) { render(); return; }
   if (ai.click(event.target)) return;
   if (handleWorkspaceClick(event.target)) return;
   if (event.target instanceof HTMLInputElement && event.target.dataset.select) {
@@ -174,7 +177,10 @@ window.addEventListener('hashchange', () => {
   ai.onNavigate(); route = next; lastBase = base; ui.modal = null; render();
   if (!next.kind && (!closingDetail && changedBase || !document.getElementById(returnFocus) && document.activeElement === document.body)) document.getElementById('main-content')?.focus({ preventScroll: true });
 });
-window.addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openModal('search'); } });
+window.addEventListener('keydown', event => {
+  if (handleArtifactKeydown(event, route)) return;
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openModal('search'); }
+});
 render();
 
 // Drag is an optional shortcut to the same visible attachment operation, never a send.
