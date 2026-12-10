@@ -19,6 +19,7 @@ type BlockFixture = {
 
 type ProtoState = {
   mode: SurfaceMode;
+  modeExplicit: boolean;
   selected: string;
   branch: BranchState;
   reviewOpen: boolean;
@@ -66,6 +67,7 @@ const initialActivity = [
 
 let proto: ProtoState = {
   mode: 'page',
+  modeExplicit: false,
   selected: 'block-authority',
   branch: 'pending',
   reviewOpen: false,
@@ -127,10 +129,15 @@ function presenceStack(compact = false): string {
   return `<div class="presence-stack ${compact ? 'compact' : ''}" aria-label="Live collaborators">${people.map(([letter, name, action, tone]) => `<span class="presence-chip ${tone}" title="${h(name)} · ${h(action)}"><b>${letter}</b>${compact ? '' : `<span>${h(name)}<small>${h(action)}</small></span>`}</span>`).join('')}</div>`;
 }
 
+
+function surfaceMode(): SurfaceMode {
+  return proto.modeExplicit ? proto.mode : currentVariant() === 'b' ? 'canvas' : 'page';
+}
+
 function modeToggle(): string {
   return `<div class="surface-toggle" role="group" aria-label="Artifact surface">
-    <button type="button" data-artifact-action="mode:page" aria-pressed="${proto.mode === 'page'}">${icon('outputs', 15)}<span>Page</span></button>
-    <button type="button" data-artifact-action="mode:canvas" aria-pressed="${proto.mode === 'canvas'}">${icon('overview', 15)}<span>Spatial</span></button>
+    <button type="button" data-artifact-action="mode:page" aria-pressed="${surfaceMode() === 'page'}">${icon('outputs', 15)}<span>Page</span></button>
+    <button type="button" data-artifact-action="mode:canvas" aria-pressed="${surfaceMode() === 'canvas'}">${icon('overview', 15)}<span>Spatial</span></button>
   </div>`;
 }
 
@@ -255,7 +262,7 @@ function variantA(): string {
     <div class="artifact-topline"><div><span class="artifact-kind">Shared editing artifact</span><h2>Shared editing · design RFC</h2></div>${modeToggle()}${presenceStack()}</div>
     ${statusPills()}
     <div class="artifact-layout-a">
-      <div class="artifact-main-surface">${proto.mode === 'page' ? pageBlocks() : canvasScene()}</div>
+      <div class="artifact-main-surface">${surfaceMode() === 'page' ? pageBlocks() : canvasScene()}</div>
       ${inspectorPanel()}
     </div>
   </div>`;
@@ -277,11 +284,11 @@ function variantB(): string {
         ['agent', 'spark', 'Agent scope'],
       ] as const).map(([tool, iconName, label]) => `<button type="button" data-artifact-action="tool:${tool}" aria-label="${label}" aria-pressed="${proto.tool === tool}">${icon(iconName, 15)}</button>`).join('')}</div>
       ${canvasScene(true)}
-      <div class="studio-bottombar"><button type="button" data-artifact-action="mode:canvas" aria-pressed="${proto.mode === 'canvas'}">Spatial home</button><button type="button" data-artifact-action="mode:page" aria-pressed="${proto.mode === 'page'}">Reading panel</button><span>80%</span></div>
+      <div class="studio-bottombar"><button type="button" data-artifact-action="mode:canvas" aria-pressed="${surfaceMode() === 'canvas'}">Spatial home</button><button type="button" data-artifact-action="mode:page" aria-pressed="${surfaceMode() === 'page'}">Reading panel</button><span>80%</span></div>
     </div>
-    <aside class="studio-side-panel ${proto.mode === 'page' ? 'open' : ''}">
+    <aside class="studio-side-panel ${surfaceMode() === 'page' ? 'open' : ''}">
       <div class="panel-heading">Reading projection</div>
-      ${proto.mode === 'page' ? pageBlocks() : `<div class="side-collapsed-copy"><h3>Page stays available</h3><p>The reading projection is a panel here, not the owner of the artifact. Open it when you need sequence and long-form editing.</p>${modeToggle()}</div>`}
+      ${surfaceMode() === 'page' ? pageBlocks() : `<div class="side-collapsed-copy"><h3>Page stays available</h3><p>The reading projection is a panel here, not the owner of the artifact. Open it when you need sequence and long-form editing.</p>${modeToggle()}</div>`}
       <div class="studio-agent-strip"><strong>Reviewer branch</strong><span>${proto.branch === 'pending' ? 'waiting for review' : proto.branch}</span><button type="button" data-artifact-action="branch-review">Review</button></div>
       ${proto.reviewOpen ? branchReviewPanel() : ''}
     </aside>
@@ -304,7 +311,7 @@ function variantC(): string {
   return `<div class="artifact-proto variant-c">
     <div class="control-header"><div><span class="artifact-kind">Collaboration control surface</span><h2>Shared editing · design RFC</h2></div>${modeToggle()}${presenceStack(true)}</div>
     <div class="control-grid">
-      <div class="control-surface">${proto.mode === 'page' ? pageBlocks() : canvasScene(true, 0.8)}</div>
+      <div class="control-surface">${surfaceMode() === 'page' ? pageBlocks() : canvasScene(true, 0.8)}</div>
       <div class="control-middle">${leaseMatrix()}<section class="control-card"><div class="panel-heading">Review queue</div>${branchReviewPanel()}</section></div>
       <aside class="control-activity"><section class="control-card"><div class="panel-heading">Artifact timeline</div>${activityList(7)}</section><section class="control-card decision-rule"><strong>Authority rule</strong><p>Presence, camera, selection, and agent highlights never enter canonical content. Branch acceptance is the only bulk write.</p></section></aside>
     </div>
@@ -338,6 +345,7 @@ export function handleArtifactClick(element: Element): boolean {
   const [action, value = ''] = (target.dataset.artifactAction ?? '').split(':');
   if (action === 'mode' && (value === 'page' || value === 'canvas')) {
     proto.mode = value;
+    proto.modeExplicit = true;
     note(value === 'page' ? 'You opened the reading projection; no content conversion happened' : 'You opened the spatial projection; page order is unchanged');
   }
   if (action === 'select' && value) {
@@ -378,5 +386,5 @@ export function handleArtifactKeydown(event: KeyboardEvent, route: Route): boole
 }
 
 export function resetArtifactPrototypeForTests(): void {
-  proto = { mode: 'page', selected: 'block-authority', branch: 'pending', reviewOpen: false, tool: 'select', activity: initialActivity };
+  proto = { mode: 'page', modeExplicit: false, selected: 'block-authority', branch: 'pending', reviewOpen: false, tool: 'select', activity: initialActivity };
 }
