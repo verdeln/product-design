@@ -1,8 +1,8 @@
 import type { Route } from './router.js';
 import { h, icon } from './ui.js';
 
-/** Throwaway interaction study: three structural variants for a dual-mode collaborative artifact surface. */
-type Variant = 'a' | 'b' | 'c';
+/** Throwaway interaction study: structural variants for a dual-mode collaborative artifact surface. */
+type Variant = 'a' | 'b' | 'c' | 'd';
 type SurfaceMode = 'page' | 'canvas';
 type BranchState = 'pending' | 'accepted' | 'rejected';
 
@@ -24,6 +24,7 @@ type ProtoState = {
   branch: BranchState;
   reviewOpen: boolean;
   tool: 'select' | 'text' | 'connector' | 'agent';
+  promoted: boolean;
   activity: string[];
 };
 
@@ -58,6 +59,14 @@ const blocks: BlockFixture[] = [
   },
 ];
 
+const promotedBlock: BlockFixture = {
+  id: 'block-promoted-note',
+  kind: 'question',
+  title: 'Promoted spatial note',
+  body: 'Promoted into reading order.',
+  x: 28, y: 348, w: 245, h: 82,
+};
+
 const initialActivity = [
   '09:42 · Reviewer agent prepared a branch proposal',
   '09:36 · Research agent acquired the mapping frame scope',
@@ -72,6 +81,7 @@ let proto: ProtoState = {
   branch: 'pending',
   reviewOpen: false,
   tool: 'select',
+  promoted: false,
   activity: initialActivity,
 };
 
@@ -79,6 +89,7 @@ const variantNames: Record<Variant, string> = {
   a: 'Document-led',
   b: 'Canvas-led',
   c: 'Collaboration-led',
+  d: 'Recommended flow',
 };
 
 const kindLabel: Record<BlockFixture['kind'], string> = {
@@ -95,7 +106,7 @@ function artifactQuery(): URLSearchParams {
 
 function currentVariant(): Variant {
   const value = artifactQuery().get('variant');
-  return value === 'b' || value === 'c' ? value : 'a';
+  return value === 'b' || value === 'c' || value === 'd' ? value : 'a';
 }
 
 export function artifactPrototypeActive(route: Route): boolean {
@@ -149,10 +160,15 @@ function statusPills(): string {
   </div>`;
 }
 
+function allBlocks(): BlockFixture[] {
+  if (!proto.promoted) return blocks;
+  return [...blocks.slice(0, 3), promotedBlock, ...blocks.slice(3)];
+}
+
 function pageBlocks(): string {
   return `<article class="artifact-page-paper" aria-label="Page representation">
     <div class="paper-meta">Same page authority · reading order preserved</div>
-    ${blocks.map((block, index) => `<section class="linear-block ${proto.selected === block.id ? 'selected' : ''}" data-artifact-action="select:${block.id}" tabindex="0" aria-label="${h(block.title)}">
+    ${allBlocks().map((block, index) => `<section class="linear-block ${proto.selected === block.id ? 'selected' : ''}" data-artifact-action="select:${block.id}" tabindex="0" aria-label="${h(block.title)}">
       <div class="block-gutter"><span>${index + 1}</span>${block.id === 'block-intent' ? '<i class="caret-inline human" title="Mia is editing here"></i>' : ''}</div>
       <div class="linear-block-copy">
         <strong>${h(block.title)}</strong>
@@ -162,8 +178,8 @@ function pageBlocks(): string {
       ${proto.selected === block.id ? '<span class="selection-edge">Selected</span>' : ''}
     </section>`).join('')}
     <section class="spatial-only-strip">
-      <div><strong>Spatial-only material</strong><p>2 sticky notes and 1 connector exist only in the spatial facet. They are never silently dropped when reading as a page.</p></div>
-      <button type="button" data-artifact-action="mode:canvas">Inspect in spatial view</button>
+      <div><strong>Spatial-only material</strong><p>${proto.promoted ? '1 sticky note and 1 connector exist only in the spatial facet.' : '2 sticky notes and 1 connector exist only in the spatial facet.'} They are never silently dropped when reading as a page.</p></div>
+      <div class="spatial-strip-actions">${proto.promoted ? '' : '<button type="button" data-artifact-action="promote-note">Promote note explicitly</button>'}<button type="button" data-artifact-action="mode:canvas">Inspect in spatial view</button></div>
     </section>
   </article>`;
 }
@@ -200,7 +216,7 @@ function branchCards(): string {
 }
 
 function spatialOnly(): string {
-  return `<div class="sticky-note" style="left:${28}px;top:${348}px">Spatial-only note<span>not part of reading order</span></div>
+  return `${proto.promoted ? '' : '<div class="sticky-note" style="left:28px;top:348px">Spatial-only note<span>not part of reading order</span></div>'}
   <div class="sticky-note alt" style="left:${440}px;top:${204}px">Open question<span>promote explicitly if needed</span></div>`;
 }
 
@@ -209,7 +225,7 @@ function canvasScene(compact = false, zoom = compact ? 0.68 : 1): string {
     <div class="canvas-grid"></div>
     <div class="canvas-world" style="--scene-zoom:${zoom}">
     ${connectorSvg()}
-    ${blocks.map(block => cardElement(block)).join('')}
+    ${allBlocks().map(block => cardElement(block)).join('')}
     ${spatialOnly()}
     ${branchCards()}
     <div class="remote-cursor human" style="left:92px;top:186px"><span></span>Mia</div>
@@ -220,7 +236,7 @@ function canvasScene(compact = false, zoom = compact ? 0.68 : 1): string {
 }
 
 function selectedBlock(): BlockFixture {
-  return blocks.find(block => block.id === proto.selected) ?? blocks[1]!;
+  return allBlocks().find(block => block.id === proto.selected) ?? blocks[1]!;
 }
 
 function branchReviewPanel(): string {
@@ -269,7 +285,7 @@ function variantA(): string {
 }
 
 function pageRailBlocks(): string {
-  return blocks.map((block, index) => `<button type="button" class="rail-block ${proto.selected === block.id ? 'selected' : ''}" data-artifact-action="select:${block.id}"><span>${index + 1}</span><strong>${h(block.title)}</strong><small>${h(kindLabel[block.kind])}</small></button>`).join('');
+  return allBlocks().map((block, index) => `<button type="button" class="rail-block ${proto.selected === block.id ? 'selected' : ''}" data-artifact-action="select:${block.id}"><span>${index + 1}</span><strong>${h(block.title)}</strong><small>${h(kindLabel[block.kind])}</small></button>`).join('');
 }
 
 function variantB(): string {
@@ -318,9 +334,54 @@ function variantC(): string {
   </div>`;
 }
 
+function recommendedScopes(): string {
+  return `<section><div class="panel-heading">Live scopes</div><div class="lease-list compact-scopes">
+    <div><span class="lease-dot human"></span><strong>Mia</strong><small>direct edit · opening context</small></div>
+    <div><span class="lease-dot agent"></span><strong>Research agent</strong><small>bounded write · mapping frame · 04:32</small></div>
+    <div><span class="lease-dot agent-alt"></span><strong>Reviewer agent</strong><small>proposal only · no canonical write</small></div>
+  </div></section>`;
+}
+
+function recommendedDock(): string {
+  const block = selectedBlock();
+  return `<aside class="artifact-inspector recommended-dock">
+    <section><div class="panel-heading">Selection</div><h3>${h(block.title)}</h3><p>${h(block.body)}</p><dl><div><dt>Surface state</dt><dd>${surfaceMode() === 'page' ? 'reading projection' : 'spatial projection'}</dd></div><div><dt>Authority</dt><dd>same document</dd></div><div><dt>Undo unit</dt><dd>one user gesture</dd></div></dl></section>
+    <section class="surface-contract"><div class="panel-heading">Surface contract</div><strong>No conversion boundary</strong><p>Page and spatial views edit the same semantic blocks. Only spatial-only material requires explicit promotion into reading order.</p></section>
+    ${recommendedScopes()}
+    ${branchReviewPanel()}
+    <section><div class="panel-heading">Artifact timeline</div>${activityList(4)}</section>
+    <section><div class="panel-heading">Later expansion</div><p class="quiet-copy">Presentation and data artifacts inherit this shell and governance model later; they stay out of scope here.</p></section>
+  </aside>`;
+}
+
+function recommendedCanvasTools(): string {
+  return `<div class="floating-toolbox recommended-tools" aria-label="Canvas tools">${([
+    ['select', 'circle', 'Select and move'],
+    ['text', 'outputs', 'Text card'],
+    ['connector', 'link', 'Connector'],
+    ['agent', 'spark', 'Agent scope'],
+  ] as const).map(([tool, iconName, label]) => `<button type="button" data-artifact-action="tool:${tool}" aria-label="${label}" aria-pressed="${proto.tool === tool}">${icon(iconName, 15)}</button>`).join('')}</div>`;
+}
+
+function readingProjectionRail(): string {
+  return `<aside class="artifact-page-rail recommended-rail"><div class="rail-title">Reading order<span>projection only</span></div>${pageRailBlocks()}<button type="button" class="rail-mode" data-artifact-action="mode:page">${icon('outputs', 15)} Open page surface</button></aside>`;
+}
+
+function variantD(): string {
+  const canvas = surfaceMode() === 'canvas';
+  return `<div class="artifact-proto variant-d">
+    <div class="artifact-topline recommended-topline"><div><span class="artifact-kind">Recommended artifact flow</span><h2>Shared editing · design RFC</h2><p>One document, two projections, visible multi-actor authority.</p></div>${modeToggle()}${presenceStack(true)}</div>
+    <div class="recommended-shell ${canvas ? 'canvas-mode' : 'page-mode'}">
+      ${canvas ? readingProjectionRail() : ''}
+      <div class="recommended-surface">${canvas ? `${recommendedCanvasTools()}${canvasScene(true, 0.82)}` : pageBlocks()}</div>
+      ${recommendedDock()}
+    </div>
+  </div>`;
+}
+
 function switcher(route: Route): string {
   const variant = currentVariant();
-  const order: Variant[] = ['a', 'b', 'c'];
+  const order: Variant[] = ['a', 'b', 'c', 'd'];
   const index = order.indexOf(variant);
   const prev = order[(index + order.length - 1) % order.length]!;
   const next = order[(index + 1) % order.length]!;
@@ -335,7 +396,7 @@ function switcher(route: Route): string {
 export function artifactPrototypeView(route: Route): string {
   if (!artifactPrototypeActive(route)) return '';
   const variant = currentVariant();
-  const body = variant === 'a' ? variantA() : variant === 'b' ? variantB() : variantC();
+  const body = variant === 'a' ? variantA() : variant === 'b' ? variantB() : variant === 'c' ? variantC() : variantD();
   return `${body}${switcher(route)}`;
 }
 
@@ -354,6 +415,11 @@ export function handleArtifactClick(element: Element): boolean {
   if (action === 'tool' && (value === 'select' || value === 'text' || value === 'connector' || value === 'agent')) {
     proto.tool = value;
     note(`You armed the ${value} tool; the gesture preview stays local until commit`);
+  }
+  if (action === 'promote-note' && !proto.promoted) {
+    proto.promoted = true;
+    proto.selected = promotedBlock.id;
+    note('You promoted a spatial-only note into reading order without moving it');
   }
   if (action === 'branch-review') {
     proto.reviewOpen = !proto.reviewOpen;
@@ -376,7 +442,7 @@ export function handleArtifactKeydown(event: KeyboardEvent, route: Route): boole
   const target = event.target;
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLElement && target.isContentEditable) return false;
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false;
-  const order: Variant[] = ['a', 'b', 'c'];
+  const order: Variant[] = ['a', 'b', 'c', 'd'];
   const current = currentVariant();
   const index = order.indexOf(current);
   const next = order[(index + (event.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length]!;
@@ -386,5 +452,5 @@ export function handleArtifactKeydown(event: KeyboardEvent, route: Route): boole
 }
 
 export function resetArtifactPrototypeForTests(): void {
-  proto = { mode: 'page', modeExplicit: false, selected: 'block-authority', branch: 'pending', reviewOpen: false, tool: 'select', activity: initialActivity };
+  proto = { mode: 'page', modeExplicit: false, selected: 'block-authority', branch: 'pending', reviewOpen: false, tool: 'select', promoted: false, activity: initialActivity };
 }
